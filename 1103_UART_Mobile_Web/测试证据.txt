@@ -1,0 +1,19 @@
+== GET /api/data ==
+{
+  "connected": true,
+  "stale": false,
+  "sensor_status": "采集正常",
+  "temp": 21.0,
+  "humi": 55.0,
+  "seq": 101,
+  "received_at": "14:43:18",
+  "age": 0.1,
+  "port": "COM3"
+}
+history samples: 19
+
+== POST /api/sync ==
+HTTP 200  0.29 s
+{"ok": true, "detail": "开发板已确认校时成功", "time": "2026-12-01 14:43:19"}
+
+== GET / == 8248 bytes，含标题「感知此刻的环境」: True

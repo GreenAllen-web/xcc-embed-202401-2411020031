@@ -1,0 +1,54 @@
+# ===== 通用 =====
+*.o
+*.d
+*.a
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.su
+*.lst
+*~
+.DS_Store
+Thumbs.db
+
+# ===== STM32CubeIDE 编译输出 =====
+Debug/
+Release/
+*.launch
+.launch/
+
+# ===== STM32CubeIDE / CubeMX 临时文件 =====
+.settings/
+.metadata/
+!STM32CubeIDE/.settings/
+*.bak
+*.tmp
+*.log
+mx.scratch
+*.mxproject~
+.idea/
+
+# ===== MDK-ARM（Keil）输出 =====
+MDK-ARM/DebugConfig/
+MDK-ARM/Listings/
+MDK-ARM/Objects/
+MDK-ARM/RTE/
+MDK-ARM/*.uvguix.*
+MDK-ARM/*.uvoptx
+MDK-ARM/*.scvd
+MDK-ARM/*.map
+MDK-ARM/*.hex
+MDK-ARM/*.bin
+MDK-ARM/*.axf
+MDK-ARM/*.htm
+
+# ===== 上位机（Python）=====
+__pycache__/
+*.pyc
+.venv/
+venv/
+edgeprofile/
+cubews*/
+.pytest_cache/

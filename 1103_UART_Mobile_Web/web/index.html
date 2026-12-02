@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ENV / STATION — STM32 · DHT11</title>
+<style>
+  :root{
+    --bg:#0a1420; --card:#0e1c2b; --line:#16304a;
+    --text:#e8f2ff; --dim:#7d93ad; --mint:#6fe3c4; --blue:#5ba8ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+       display:flex;justify-content:center;padding:18px 14px 40px}
+  .wrap{width:100%;max-width:420px}
+  .kicker{display:flex;justify-content:space-between;align-items:center;
+          letter-spacing:.28em;font-size:11px;color:var(--dim);text-transform:uppercase}
+  .kicker b{color:#cfe3f7;font-weight:600}
+  h1{font-size:30px;margin:26px 0 10px;line-height:1.3;letter-spacing:.02em}
+  .sub{color:#9fb4c9;font-size:13.5px;margin-bottom:18px}
+  .status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#8fd9c4;margin-bottom:26px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(111,227,196,.14)}
+  .dot.off{background:#e07a7a;box-shadow:0 0 0 4px rgba(224,122,122,.14)}
+  .dot.stale{background:#e6b45c;box-shadow:0 0 0 4px rgba(230,180,92,.16)}
+  hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+  .metric .label{display:flex;justify-content:space-between;font-size:12.5px;color:#9fb4c9;
+                 letter-spacing:.12em;margin-bottom:8px}
+  .metric .label span:last-child{color:#5f7a95;letter-spacing:.18em;font-size:10.5px}
+  .row{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+  .value{font-size:64px;line-height:1;font-weight:300;letter-spacing:-.02em;color:var(--mint)}
+  .value.humi{color:var(--blue)}
+  .unit{font-size:20px;color:#7f97b0;margin-left:6px}
+  .spark{width:132px;height:46px;flex:0 0 auto}
+  .spark path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .minmax{font-size:11px;color:#5f7a95;letter-spacing:.14em;margin-top:8px}
+  .trend h3{font-size:13px;margin:0 0 4px;display:flex;justify-content:space-between;color:#cfe3f7}
+  .trend h3 span{color:#5f7a95;font-size:10.5px;letter-spacing:.16em}
+  .legend{display:flex;gap:14px;font-size:11px;color:#8ea6bd;margin:6px 0 8px}
+  .legend i{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:5px}
+  .chart{width:100%;height:150px}
+  .chart path{fill:none;stroke-width:1.6}
+  .note{font-size:10.5px;color:#5f7a95;text-align:center;margin-top:-4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px;margin-top:6px}
+  .grid div span{display:block;font-size:11px;color:#6f889f;margin-bottom:6px}
+  .grid div b{font-size:14px;font-weight:500;color:#d7e6f5}
+  button{width:100%;margin-top:22px;padding:14px;border-radius:10px;cursor:pointer;
+         background:rgba(111,227,196,.07);color:#a9ecd9;border:1px solid #2b5a52;font-size:14px}
+  button:disabled{opacity:.55}
+  .syncmsg{text-align:center;font-size:11.5px;color:#7f97b0;margin-top:10px;min-height:16px}
+  footer{margin-top:30px;text-align:center;font-size:10px;color:#4b627a;letter-spacing:.22em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker"><b>ENV / STATION</b><b>STM32 · DHT11</b></div>
+  <h1>感知此刻的环境</h1>
+  <div class="sub">温度与湿度，来自开发板的实时测量。</div>
+  <div class="status"><span id="dot" class="dot"></span><span id="statusText">实时连接 · 每秒刷新</span></div>
+
+  <div class="metric">
+    <div class="label"><span>环境温度</span><span>TEMPERATURE</span></div>
+    <div class="row">
+      <div><span class="value" id="temp">--.-</span><span class="unit">°C</span></div>
+      <svg class="spark" id="sparkT" viewBox="0 0 132 46" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="minmax" id="minmaxT">MIN -- / MAX --</div>
+  </div>
+
+  <hr>
+
+  <div class="metric">
+    <div class="label"><span>相对湿度</span><span>HUMIDITY</span></div>
+    <div class="row">
+      <div><span class="value humi" id="humi">--.-</span><span class="unit">%RH</span></div>
+      <svg class="spark" id="sparkH" viewBox="0 0 132 46" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="minmax" id="minmaxH">MIN -- / MAX --</div>
+  </div>
+
+  <hr>
+
+  <div class="trend">
+    <h3>环境趋势 <span id="samples">0 SAMPLES</span></h3>
+    <div class="legend"><span><i style="background:#6fe3c4"></i>温度 °C</span>
+                        <span><i style="background:#5ba8ff"></i>湿度 %RH</span></div>
+    <svg class="chart" id="chart" viewBox="0 0 400 150" preserveAspectRatio="none"></svg>
+    <div class="note">各曲线独立量程</div>
+  </div>
+
+  <hr>
+
+  <div class="grid">
+    <div><span>电脑收到数据的时间</span><b id="recvAt">--:--:--</b></div>
+    <div><span>采集序号</span><b id="seq">--</b></div>
+    <div><span>传感器状态</span><b id="sensor">--</b></div>
+    <div><span>数据时效</span><b id="age">--</b></div>
+  </div>
+
+  <button id="syncBtn">使用上位机时间校准开发板</button>
+  <div class="syncmsg" id="syncMsg"></div>
+
+  <footer>SERIAL TO WEB · LOCAL NETWORK · 115200 BPS</footer>
+</div>
+
+<script>
+let hist = [];
+let lastSync = null;
+
+function sparkline(el, values, color){
+  if (!values.length) { el.innerHTML = ""; return; }
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = (max - min) || 1;
+  const n = values.length;
+  const pts = values.map((v,i)=>{
+    const x = (n === 1) ? 0 : i * 132 / (n - 1);
+    const y = 44 - (v - min) / span * 40;
+    return (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+  }).join(" ");
+  el.innerHTML = `<path d="${pts}" stroke="${color}"/>`;
+}
+
+function trend(el, hist){
+  if (hist.length < 2) { el.innerHTML = ""; return; }
+  const t = hist.map(h=>h.temp), h = hist.map(h=>h.humi);
+  const n = hist.length;
+  const build = (arr, color) => {
+    const mn = Math.min(...arr), mx = Math.max(...arr);
+    const sp = (mx - mn) || 1;
+    return arr.map((v,i)=>{
+      const x = i * 400 / (n - 1);
+      const y = 146 - (v - mn) / sp * 140;
+      return (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    }).join(" ");
+  };
+  el.innerHTML = `<path d="${build(t,'#6fe3c4')}" stroke="#6fe3c4"/>` +
+                 `<path d="${build(h,'#5ba8ff')}" stroke="#5ba8ff"/>`;
+}
+
+function setText(id, txt){ document.getElementById(id).textContent = txt; }
+
+async function tick(){
+  try{
+    const r = await fetch('/api/data', {cache:'no-store'});
+    const d = await r.json();
+    hist = d.history || [];
+
+    setText('temp', d.temp == null ? '--.-' : d.temp.toFixed(1));
+    setText('humi', d.humi == null ? '--.-' : d.humi.toFixed(1));
+    setText('recvAt', d.received_at || '--:--:--');
+    setText('seq', d.seq == null ? '--' : d.seq);
+    setText('sensor', d.sensor_status || '--');
+    setText('age', d.age == null ? '--' : (d.age.toFixed(1) + ' 秒前'));
+    setText('samples', hist.length + ' SAMPLES');
+
+    const t = hist.map(x=>x.temp), h = hist.map(x=>x.humi);
+    sparkline(document.getElementById('sparkT'), t.slice(-40), '#6fe3c4');
+    sparkline(document.getElementById('sparkH'), h.slice(-40), '#5ba8ff');
+    if (t.length) {
+      setText('minmaxT', 'MIN ' + Math.min(...t).toFixed(1) + ' / MAX ' + Math.max(...t).toFixed(1));
+      setText('minmaxH', 'MIN ' + Math.min(...h).toFixed(1) + ' / MAX ' + Math.max(...h).toFixed(1));
+    }
+    trend(document.getElementById('chart'), hist);
+
+    const dot = document.getElementById('dot');
+    dot.className = 'dot' + (!d.connected ? ' off' : (d.stale ? ' stale' : ''));
+    setText('statusText', !d.connected ? '串口未连接' : (d.stale ? '已连接 · 数据过期' : '实时连接 · 每秒刷新'));
+
+    if (d.sync && d.sync.detail) {
+      setText('syncMsg', d.sync.detail);
+    }
+  }catch(e){
+    setText('statusText', '上位机未响应');
+    document.getElementById('dot').className = 'dot off';
+  }
+}
+
+document.getElementById('syncBtn').onclick = async () => {
+  const btn = document.getElementById('syncBtn');
+  btn.disabled = true; setText('syncMsg', '正在校时…');
+  try{
+    const r = await fetch('/api/sync', {method:'POST'});
+    const d = await r.json();
+    setText('syncMsg', (d.ok ? '✔ ' : '✘ ') + d.detail);
+  }catch(e){
+    setText('syncMsg', '✘ 请求失败：' + e);
+  }finally{
+    btn.disabled = false;
+    tick();
+  }
+};
+
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
